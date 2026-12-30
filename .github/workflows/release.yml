@@ -1,0 +1,61 @@
+name: Release Squish
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-tauri:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: ""
+
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build and publish Tauri installer
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: "Squish v__VERSION__"
+          releaseBody: |
+            ## Squish — Kompresi File Lokal (Foto, Video, PDF & Dokumen)
+
+            Aplikasi desktop ringan berbasis **Rust + Tauri + Svelte** untuk mengecilkan ukuran foto, video, PDF, dokumen Office (`DOCX`, `PPTX`, `XLSX`), dan arsip `ZIP` secara **100% lokal & gratis**.
+
+            ### Cara Instal (Windows)
+            - Unduh file **`.exe` (NSIS Setup)** atau **`.msi`** di bagian **Assets** di bawah, lalu jalankan installer-nya.
+            - **Foto, PDF, dan Dokumen** langsung berjalan 100% offline.
+            - **Video**: saat pertama kali mengompres video, Squish otomatis mengunduh mesin **FFmpeg** sekali saja ke folder AppData.
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.args }}
